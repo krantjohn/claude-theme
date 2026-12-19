@@ -211,21 +211,41 @@ function waitForClaudeReleased(maxMs) {
     ['ion-dist.asar', info.ionAsarPath]
   ];
   const deadline = Date.now() + (maxMs || 15000);
+  // 全新安装的机器上这些文件归 SYSTEM/TrustedInstaller 所有，管理员只有读权限：
+  // 打开写句柄会 EPERM，与是否被占用无关。探测前先接管一次权限，之后区分两种失败码。
+  let accessGranted = false;
   return new Promise((resolve) => {
     function probe() {
       // 只探测文件锁：能否写入由句柄决定，不在这里反复调用 tasklist
       // （execSync 的管道写入在 Electron 里可能以异步 EPIPE 事件抛出，反复轮询会放大风险）
       for (const [name, p] of files) {
         let fd = null;
-        try { fd = fs.openSync(p, 'r+'); } catch (_) { return name; }
+        let err = null;
+        try { fd = fs.openSync(p, 'r+'); } catch (e) { err = e; }
         finally { if (fd !== null) try { fs.closeSync(fd); } catch (_) {} }
+        if (err) {
+          if (err.code === 'EPERM' && !accessGranted) {
+            // 未接管过权限时先尝试 takeown + icacls，然后重试本文件
+            try { patcher.grantWriteAccess(p); } catch (_) {}
+            accessGranted = true;
+            let fd2 = null;
+            try { fd2 = fs.openSync(p, 'r+'); } catch (e2) { err = e2; }
+            finally { if (fd2 !== null) try { fs.closeSync(fd2); } catch (_) {} }
+            if (!err) continue;
+          }
+          return name + ':' + (err.code || 'ERR');
+        }
       }
       return true;
     }
     function tick() {
       const r = probe();
       if (r === true) return resolve({ ok: true });
-      if (Date.now() >= deadline) return resolve({ ok: false, reason: 'locked', file: r === false ? '' : r });
+      if (Date.now() >= deadline) {
+        const isPerm = typeof r === 'string' && r.endsWith(':EPERM');
+        const file = typeof r === 'string' ? r.split(':')[0] : '';
+        return resolve({ ok: false, reason: isPerm ? 'permission' : 'locked', file });
+      }
       setTimeout(tick, 500);
     }
     tick();
@@ -263,7 +283,9 @@ async function stopClaudeAndWait(log, maxMs) {
   if (!r.ok) {
     throw new Error(r.reason === 'running'
       ? 'Claude 仍在运行，无法写入。请从系统托盘完全退出 Claude 后重试。'
-      : 'Claude 的程序文件仍被占用（' + (r.file || '未知文件') + '），请稍等几秒后重试。');
+      : r.reason === 'permission'
+        ? '没有写入权限（' + (r.file || '未知文件') + ' 归系统所有且接管失败）。请右键 Claude Theme.exe 选择“以管理员身份运行”后重试。'
+        : 'Claude 的程序文件仍被占用（' + (r.file || '未知文件') + '），请稍等几秒后重试；如果反复出现，请重启电脑后再试。');
   }
 }
 
