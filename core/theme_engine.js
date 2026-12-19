@@ -132,12 +132,33 @@ function setOptions(patch) {
     if (patch[k] !== undefined) cfg[k] = !!patch[k];
   }
   if (patch.isOriginal !== undefined) cfg.isOriginal = !!patch.isOriginal;
+  if (patch.customAvatar !== undefined) {
+    // 空字符串 = 恢复默认；否则是 wallpapers 目录里的文件名
+    cfg.customAvatar = patch.customAvatar ? path.basename(String(patch.customAvatar)).slice(0, 120) : '';
+  }
   if (patch.wallpaper && typeof patch.wallpaper === 'object') {
     const wpPatch = Object.assign({}, patch.wallpaper);
     if (wpPatch.darkMaskOpacity != null) wpPatch.darkMaskOpacity = Math.max(0, Math.min(90, parseInt(wpPatch.darkMaskOpacity, 10) || 0));
     if (wpPatch.position != null) wpPatch.position = String(wpPatch.position).slice(0, 60);
     cfg.wallpaper = Object.assign({}, cfg.wallpaper, wpPatch);
   }
+  return config.saveConfig(cfg);
+}
+
+/** 设置自定义头像：把所选图片复制到 wallpapers 目录并写入配置；传 null 清除 */
+function setCustomAvatar(filePath) {
+  const cfg = config.loadConfig();
+  if (!filePath) {
+    cfg.customAvatar = '';
+    return config.saveConfig(cfg);
+  }
+  if (!fs.existsSync(filePath)) throw new Error('图片文件不存在: ' + filePath);
+  const ext = path.extname(filePath).toLowerCase() || '.png';
+  if (!['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'].includes(ext)) throw new Error('不支持的图片格式');
+  paths.ensureThemeDirs();
+  const name = 'avatar' + ext;
+  fs.copyFileSync(filePath, path.join(paths.WALLPAPERS_DIR, name));
+  cfg.customAvatar = name;
   return config.saveConfig(cfg);
 }
 
@@ -186,6 +207,7 @@ module.exports = {
   applyWallpaper,
   applyLocalWallpaper,
   setOptions,
+  setCustomAvatar,
   resetToOriginal,
   getCurrentWallpaperPreview,
   detectVideoCodec,

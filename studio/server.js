@@ -148,6 +148,14 @@ const server = http.createServer(async (req, res) => {
       const cfg = themeEngine.setOptions(body || {});
       return sendJson(res, 200, { ok: true, config: cfg });
     }
+    // 自定义账户头像：body.path 为本地图片路径，null/空清除
+    if (p === '/api/custom-avatar' && req.method === 'POST') {
+      const body = await readBody(req);
+      try {
+        const cfg = body && body.path ? themeEngine.setCustomAvatar(body.path) : themeEngine.setCustomAvatar(null);
+        return sendJson(res, 200, { ok: true, config: cfg });
+      } catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+    }
     if (p === '/api/reset' && req.method === 'POST') {
       const cfg = themeEngine.resetToOriginal();
       return sendJson(res, 200, { ok: true, config: cfg });

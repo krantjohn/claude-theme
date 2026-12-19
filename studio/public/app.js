@@ -181,6 +181,7 @@
     var pos = cfgWall().position || '50% 50%';
     $('#opt-pos').value = pos;
     $$('.pos-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.pos === pos); });
+    renderAvatar();
     renderPreview();
     renderCurrentBar();
   }
@@ -244,6 +245,46 @@
   }
   $$('.pos-btn').forEach(function (b) { b.addEventListener('click', function () { applyPos(b.dataset.pos); }); });
   $('#btn-pos-apply').addEventListener('click', function () { applyPos($('#opt-pos').value.trim() || '50% 50%'); });
+
+  // ---------------- 自定义账户头像 ----------------
+  function renderAvatar() {
+    var name = (state.config && state.config.customAvatar) || '';
+    var prev = $('#avatar-preview');
+    var clear = $('#btn-avatar-clear');
+    if (name) {
+      // 壁纸目录里的文件通过预览接口按文件名取
+      prev.src = '/api/preview?p=' + encodeURIComponent(name);
+      prev.hidden = false;
+      clear.hidden = false;
+    } else {
+      prev.hidden = true;
+      prev.removeAttribute('src');
+      clear.hidden = true;
+    }
+  }
+  $('#btn-avatar-pick').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    var picked = desktop ? desktop.pickLocalWallpaper() : api('/api/pick-file', { method: 'POST', body: {} });
+    Promise.resolve(picked).then(function (r) {
+      var p = desktop ? r : (r && r.path);
+      if (!p) return;
+      return api('/api/custom-avatar', { method: 'POST', body: { path: p } }).then(function (res) {
+        state.config = res.config;
+        renderAvatar();
+        toast('头像已保存，重启 Claude 后生效（应用补丁时自动重启）', 'ok');
+      });
+    }).catch(function (err) {
+      toast('设置头像失败: ' + err.message, 'err');
+    }).then(function () { btn.disabled = false; });
+  });
+  $('#btn-avatar-clear').addEventListener('click', function () {
+    api('/api/custom-avatar', { method: 'POST', body: {} }).then(function (res) {
+      state.config = res.config;
+      renderAvatar();
+      toast('已恢复默认头像，重启 Claude 后生效', 'ok');
+    }).catch(function (err) { toast('恢复默认失败: ' + err.message, 'err'); });
+  });
 
   // ---------------- 安装主题补丁 / 恢复原版外观 ----------------
   // 一键应用：整个流程在 Claude Theme 应用自己的进程里完成（退出 Claude → 等待文件释放 →

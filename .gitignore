@@ -1,6 +1,7 @@
 # 依赖与构建产物
 node_modules/
 dist/
+dev/_test_resources/
 
 # 运行时数据（在用户主目录，不在仓库内，这里以防万一）
 *.log

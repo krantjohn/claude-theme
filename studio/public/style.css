@@ -170,6 +170,14 @@ input { font: inherit; color: inherit; }
 .pos-btn:hover { border-color: var(--line-2); color: var(--text); }
 .pos-btn.active { border-color: var(--accent); color: #fff; background: rgba(217, 119, 87, .16); }
 .pos-custom { display: flex; gap: 8px; margin-top: 10px; max-width: 320px; }
+
+/* 自定义账户头像 */
+.avatar-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.avatar-preview {
+  width: 34px; height: 34px; border-radius: 8px; object-fit: cover;
+  border: 1px solid var(--line-2); background: #0b0c10;
+}
+.btn.ghost { background: transparent; }
 .pos-custom input {
   flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel-2); outline: none;

@@ -400,7 +400,7 @@ ${MARKER_PRELOAD_START}
     window.__claudeThemePreloadLoaded = true;
     var _cfg = ${cfg};
     var _NL = String.fromCharCode(10);
-    var _state = { config: null, styleEl: null, videoEl: null, maskEl: null, edgeEl: null, timer: null, lastRev: null };
+    var _state = { config: null, styleEl: null, videoEl: null, maskEl: null, edgeEl: null, avatar: null, timer: null, lastRev: null };
 
     function _isMainDoc() { try { return window.top === window; } catch (e) { return false; } }
 
@@ -581,6 +581,7 @@ ${MARKER_PRELOAD_START}
     }
 
     function _clear() {
+      _applyAvatar(null);
       var style = _ensureStyle();
       style.textContent = '';
       _removeVideo();
@@ -592,6 +593,7 @@ ${MARKER_PRELOAD_START}
       if (!cfg) return;
       _state.config = cfg;
       _state.lastRev = cfg.revision;
+      _applyAvatar(cfg);
       var wp = cfg.wallpaper;
       if (cfg.isOriginal || !wp || wp.type === 'none' || !wp.file) { _clear(); return; }
       var style = _ensureStyle();
@@ -599,6 +601,35 @@ ${MARKER_PRELOAD_START}
       if (wp.type === 'video') _mountVideo(wp); else _removeVideo();
       _ensureMask();
       _ensureEdge();
+    }
+
+    // ---------------- 自定义账户头像 ----------------
+    // 侧栏底部的账户行（.df-user-menu-btn）里是组织图标/用户头像的 <img> 或图标 fallback。
+    // 用本地图片铺在头像槽位上，并隐藏内部内容。侧栏是异步渲染的，用 MutationObserver 等它出现。
+    function _applyAvatar(cfg) {
+      var url = cfg && !cfg.isOriginal && cfg.customAvatar ? _cfg.serverUrl + '/' + encodeURIComponent(cfg.customAvatar) : null;
+      var st = _state.avatar;
+      if (url) {
+        if (!st) {
+          st = _state.avatar = { styleEl: null, observer: null, url: null };
+          st.styleEl = document.createElement('style');
+          st.styleEl.id = 'claude-theme-avatar-style';
+          (document.head || document.documentElement).appendChild(st.styleEl);
+          st.observer = new MutationObserver(function () { _paintAvatar(st); });
+          st.observer.observe(document.body, { childList: true, subtree: true });
+        }
+        if (st.url !== url) { st.url = url; st.styleEl.textContent = ''; _paintAvatar(st); }
+      } else if (st) {
+        try { if (st.observer) st.observer.disconnect(); st.styleEl.remove(); } catch (e) {}
+        _state.avatar = null;
+      }
+    }
+    function _paintAvatar(st) {
+      // 头像槽位：账户按钮内的第一个方形槽；不透明底图 + 隐藏内部 img/svg
+      var css = '.dframe-sidebar .df-user-menu-btn > span:first-child{background-image:url("' + st.url + '") !important;background-size:cover !important;background-position:center !important;border-radius:6px !important;}'
+        + '.dframe-sidebar .df-user-menu-btn > span:first-child > *{opacity:0 !important;}'
+        + '.dframe-sidebar .df-user-menu-btn > span:first-child img,.dframe-sidebar .df-user-menu-btn > span:first-child svg{display:none !important;}';
+      if (st.styleEl.textContent !== css) st.styleEl.textContent = css;
     }
 
     function _sync() {

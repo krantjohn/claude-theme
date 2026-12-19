@@ -21,7 +21,8 @@ function defaultConfig() {
     liquidGlass: true,
     transparentSidebar: true,
     transparentHeader: true,
-    chineseLocalization: false
+    chineseLocalization: false,
+    customAvatar: ''   // 侧栏账户头像的自定义图片文件名（存放在 wallpapers 目录）
   };
 }
 
