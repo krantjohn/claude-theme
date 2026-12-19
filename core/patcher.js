@@ -565,6 +565,18 @@ ${MARKER_PRELOAD_START}
       lines.push('::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18) !important;border-radius:8px !important;border:2px solid transparent !important;background-clip:content-box !important;}');
       lines.push('::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.32) !important;background-clip:content-box !important;}');
       lines.push('::-webkit-scrollbar-corner{background:transparent !important;}');
+
+      // --- floating surfaces (popovers, menus, dialogs): the broad transparency above also hits
+      //     these because they reuse surface classes; give them back an opaque glass base so they
+      //     stay readable over the wallpaper ---
+      var popSels = [
+        '[data-cds="Popover"]', '[data-cds=Popover]', '[data-cds="Dialog"]', '[data-cds=Dialog]',
+        '.frame-permission-confirm', '[role=menu]', '[role=listbox]', '[role=dialog]'
+      ].join(',');
+      lines.push(popSels + '{background:rgba(24,26,33,.86) !important;background-color:rgba(24,26,33,.86) !important;backdrop-filter:blur(22px) saturate(1.4) !important;-webkit-backdrop-filter:blur(22px) saturate(1.4) !important;border:1px solid rgba(255,255,255,.14) !important;border-radius:14px !important;box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08) !important;color:#fff !important;}');
+      // inner ground layers of popovers must stay transparent so the glass base shows through
+      lines.push(popSels + ' .bg-surface-0,' + popSels + ' .bg-surface-1,' + popSels + ' .bg-ground{background:transparent !important;background-color:transparent !important;box-shadow:none !important;}');
+      lines.push(popSels + ' *{text-shadow:none !important;}');
       return lines.join(_NL);
     }
 
