@@ -625,10 +625,11 @@ ${MARKER_PRELOAD_START}
       }
     }
     function _paintAvatar(st) {
-      // 头像槽位：账户按钮内的第一个方形槽；不透明底图 + 隐藏内部 img/svg
-      var css = '.dframe-sidebar .df-user-menu-btn > span:first-child{background-image:url("' + st.url + '") !important;background-size:cover !important;background-position:center !important;border-radius:6px !important;}'
-        + '.dframe-sidebar .df-user-menu-btn > span:first-child > *{opacity:0 !important;}'
-        + '.dframe-sidebar .df-user-menu-btn > span:first-child img,.dframe-sidebar .df-user-menu-btn > span:first-child svg{display:none !important;}';
+      // 头像槽位：账户按钮内类名为 df-on-rail 的方形槽（宽度 var(--df-leading-slot)）。
+      // 不能用 > span:first-child——那会命中整行容器，悬停时整行被背景图拉宽。
+      var css = '.dframe-sidebar .df-user-menu-btn .df-on-rail{background-image:url("' + st.url + '") !important;background-size:cover !important;background-position:center !important;border-radius:6px !important;overflow:hidden !important;}'
+        + '.dframe-sidebar .df-user-menu-btn .df-on-rail > *{opacity:0 !important;}'
+        + '.dframe-sidebar .df-user-menu-btn .df-on-rail img,.dframe-sidebar .df-user-menu-btn .df-on-rail svg{display:none !important;}';
       if (st.styleEl.textContent !== css) st.styleEl.textContent = css;
     }
 
