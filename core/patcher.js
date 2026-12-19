@@ -42,6 +42,18 @@ function grantWriteAccess(targetPath) {
   } catch (_) {}
 }
 
+/**
+ * 临时文件的存放位置：不能放在 WindowsApps 目录里——标准 UAC 环境下即使文件已接管，
+ * 在该受保护目录中新建文件仍会被拒绝（EPERM ...xxx.asar.new）。放到系统临时目录，
+ * 最后覆盖回已接管的原文件（覆盖已存在文件不需要在目标目录创建新文件的权限）。
+ */
+function tempPathFor(originalPath, suffix) {
+  if (process.platform !== 'win32') return originalPath + suffix;
+  const base = process.env.CLAUDE_THEME_TMP || require('os').tmpdir();
+  const safe = originalPath.replace(/[\\/:*?"<>|]/g, '_');
+  return path.join(base, 'claude-theme-' + path.basename(originalPath) + '-' + safe.length.toString(36) + suffix);
+}
+
 /** Files under WindowsApps are owned by SYSTEM; only an elevated process can take ownership. */
 function isElevated() {
   if (process.platform !== 'win32') return true;
@@ -726,7 +738,7 @@ function patchAppAsar(info, log = () => {}) {
   }
   if (!cspPatched) log('WARN: CSP literal not found; media server may be blocked by CSP');
 
-  const tmp = info.appAsarPath + '.new';
+  const tmp = tempPathFor(info.appAsarPath, '.new');
   const res = asar.applyModifications(info.appAsarPath, tmp, { replace: replaces });
   if (!res.changed.length) {
     try { fs.unlinkSync(tmp); } catch (_) {}
@@ -817,7 +829,7 @@ function patchIonForI18n(info, assetsDir, log = () => {}) {
     log('ion-dist.asar i18n already present; nothing to change');
     return { changed: [], removed: [] };
   }
-  const tmp = info.ionAsarPath + '.new';
+  const tmp = tempPathFor(info.ionAsarPath, '.new');
   const res = asar.applyModifications(info.ionAsarPath, tmp, { replace: replaces, add: adds });
   grantWriteAccess(info.ionAsarPath);
   fs.copyFileSync(tmp, info.ionAsarPath);
@@ -914,7 +926,7 @@ function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
     log('app.asar i18n already ' + (enable ? 'present' : 'absent'));
     return { changed: [], removed: [] };
   }
-  const tmp = info.appAsarPath + '.new';
+  const tmp = tempPathFor(info.appAsarPath, '.new');
   const res = asar.applyModifications(info.appAsarPath, tmp, { replace: replaces, add: adds, remove });
   if (!res.changed.length && !res.removed.length) {
     try { fs.unlinkSync(tmp); } catch (_) {}
