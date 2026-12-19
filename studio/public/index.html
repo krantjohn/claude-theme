@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; script-src 'self'">
+<title>Claude Theme</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="titlebar" id="titlebar">
+  <div class="titlebar-left">
+    <div class="titlebar-logo">C</div>
+    <span>Claude Theme</span>
+  </div>
+  <div class="titlebar-drag"></div>
+  <div class="titlebar-btns" id="titlebar-btns">
+    <button class="win-btn" data-win="min" title="最小化" aria-label="最小化">&#x2500;</button>
+    <button class="win-btn" data-win="max" title="最大化 / 还原" aria-label="最大化">&#x2750;</button>
+    <button class="win-btn close" data-win="close" title="关闭" aria-label="关闭">&#x2715;</button>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <nav class="nav">
+      <button class="nav-item active" data-tab="wallpaper">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="8.5" r="1.6"/></svg><span>动态壁纸</span>
+      </button>
+      <button class="nav-item" data-tab="appearance">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 14h18M14 14v6"/></svg><span>外观细节</span>
+      </button>
+      <button class="nav-item" data-tab="i18n">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12M10 3v2M13 5c-.6 3.6-3.2 7-7 8.5M6.5 8.5c1.3 2.2 3.6 4 6 5"/><path d="M13 21l4-9 4 9M14.6 17.5h4.8"/></svg><span>中文汉化</span>
+      </button>
+      <button class="nav-item" data-tab="status">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.65 15 1.7 1.7 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.65 1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.35 9c.23.5.72.9 1.3 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg><span>状态与还原</span>
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="claude-card" id="claude-card">
+        <div class="claude-card-top">
+          <span class="dot" id="cc-dot"></span>
+          <div class="claude-card-name">Claude 桌面端</div>
+          <span class="claude-card-ver muted" id="cc-version">检测中…</span>
+        </div>
+        <div class="claude-rows">
+          <div class="claude-row"><span>主题补丁</span><b id="cc-theme">—</b></div>
+          <div class="claude-row"><span>中文汉化</span><b id="cc-i18n">—</b></div>
+        </div>
+        <button class="btn small wide" id="btn-restart-claude">重启 Claude</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- 壁纸 -->
+    <section class="panel active" id="tab-wallpaper">
+      <header class="panel-head">
+        <div>
+          <h1>动态壁纸</h1>
+          <p class="muted">来自 Wallpaper Engine 创意工坊的壁纸，点击即可应用到 Claude 桌面端</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn ghost" id="btn-local-wallpaper">本地文件…</button>
+          <button class="btn ghost" id="btn-refresh">重新扫描</button>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-ico">⌕</span>
+          <input id="we-search" type="text" placeholder="搜索标题 / 工坊 ID …" autocomplete="off">
+        </div>
+        <div class="seg" id="type-filter">
+          <button class="seg-btn active" data-type="all">全部</button>
+          <button class="seg-btn" data-type="video">视频</button>
+          <button class="seg-btn" data-type="image">图片</button>
+        </div>
+        <select class="sort-select" id="we-sort" title="排序方式">
+          <option value="newest">最新优先</option>
+          <option value="oldest">最旧优先</option>
+          <option value="largest">体积最大</option>
+          <option value="smallest">体积最小</option>
+          <option value="name">按名称</option>
+        </select>
+        <div class="toolbar-info muted" id="we-count">加载中…</div>
+      </div>
+
+      <div class="cat-row" id="cat-row">
+        <button class="cat-btn active" data-cat="all">全部</button>
+        <button class="cat-btn" data-cat="anime">动漫</button>
+        <button class="cat-btn" data-cat="game">游戏</button>
+        <button class="cat-btn" data-cat="girls">人物</button>
+        <button class="cat-btn" data-cat="scene">风景 / 场景</button>
+        <button class="cat-btn" data-cat="abstract">抽象 / 艺术</button>
+        <button class="cat-btn" data-cat="other">其他</button>
+      </div>
+
+      <div class="current-bar" id="current-bar">
+        <div class="current-thumb" id="current-thumb"></div>
+        <div class="current-info">
+          <div class="current-label">当前壁纸</div>
+          <div class="current-title" id="current-title">未设置</div>
+        </div>
+        <div class="current-actions">
+          <button class="btn small" id="btn-goto-appearance">外观细节</button>
+        </div>
+      </div>
+
+      <div class="wallpaper-grid" id="we-grid"></div>
+      <div class="empty hidden" id="we-empty">没有找到壁纸，请确认 Wallpaper Engine 已安装并下载了创意工坊壁纸。</div>
+    </section>
+
+    <!-- 外观 -->
+    <section class="panel" id="tab-appearance">
+      <header class="panel-head">
+        <div>
+          <h1>外观细节</h1>
+          <p class="muted">实时预览：下面的示意图会跟随设置变化，确认效果后再应用到 Claude</p>
+        </div>
+      </header>
+
+      <div class="appearance-layout">
+        <div class="preview-wrap">
+          <div class="preview" id="preview">
+            <div class="preview-bg" id="preview-bg"></div>
+            <div class="preview-mask" id="preview-mask"></div>
+            <div class="preview-ui">
+              <div class="preview-side" id="preview-side"></div>
+              <div class="preview-body">
+                <div class="preview-top" id="preview-top"></div>
+                <div class="preview-chat">
+                  <div class="preview-bubble user"></div>
+                  <div class="preview-bubble"></div>
+                  <div class="preview-bubble short"></div>
+                </div>
+                <div class="preview-input" id="preview-input">
+                  <span>给 Claude 发送消息…</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-caption muted small">效果预览 · 实际效果以 Claude 窗口为准</div>
+        </div>
+
+        <div class="appearance-settings">
+          <div class="setting">
+            <div class="setting-text">
+              <div class="card-title">液态玻璃输入框</div>
+              <div class="muted small">高透渐变、微磨砂、镜面高光描边</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="opt-liquidGlass"><span class="slider"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <div class="card-title">透明侧边栏</div>
+              <div class="muted small">侧栏透出壁纸，保留 1px 分割线</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="opt-transparentSidebar"><span class="slider"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <div class="card-title">透明顶栏</div>
+              <div class="muted small">隐藏顶栏底色，让壁纸透出</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="opt-transparentHeader"><span class="slider"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <div class="card-title">深色遮罩浓度</div>
+              <div class="muted small">在壁纸上叠加暗色遮罩，保证文字可读</div>
+            </div>
+            <div class="range-row">
+              <input type="range" id="opt-mask" min="0" max="90" step="5" value="35">
+              <span id="opt-mask-val" class="range-val">35%</span>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <div class="card-title">壁纸焦点位置</div>
+              <div class="muted small">选择壁纸的哪个部位显示在画面中心</div>
+            </div>
+            <div class="pos-grid">
+              <button class="pos-btn" data-pos="0% 0%">左上</button>
+              <button class="pos-btn" data-pos="50% 0%">上</button>
+              <button class="pos-btn" data-pos="100% 0%">右上</button>
+              <button class="pos-btn" data-pos="0% 50%">左</button>
+              <button class="pos-btn" data-pos="50% 50%">中</button>
+              <button class="pos-btn" data-pos="100% 50%">右</button>
+              <button class="pos-btn" data-pos="0% 100%">左下</button>
+              <button class="pos-btn" data-pos="50% 100%">下</button>
+              <button class="pos-btn" data-pos="100% 100%">右下</button>
+            </div>
+            <div class="pos-custom">
+              <input id="opt-pos" type="text" placeholder="50% 50%">
+              <button class="btn small" id="btn-pos-apply">应用</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        <button class="btn primary" id="btn-apply-theme">应用到 Claude 桌面端</button>
+        <button class="btn" id="btn-reset-wallpaper">恢复原版外观</button>
+        <span class="muted small" id="apply-hint"></span>
+      </div>
+      <div class="note">
+        <div class="note-title">生效方式</div>
+        <ul>
+          <li>第一次使用点「应用到 Claude 桌面端」，工具会自动关闭 Claude、安装主题与汉化，完成后重新打开 Claude。</li>
+          <li>之后更换壁纸、调整外观都会实时生效，不需要再重启。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 汉化 -->
+    <section class="panel" id="tab-i18n">
+      <header class="panel-head">
+        <div>
+          <h1>中文汉化</h1>
+          <p class="muted">把 Claude 桌面端的界面语言切换为简体中文</p>
+        </div>
+      </header>
+
+      <div class="i18n-hero">
+        <div class="i18n-hero-text">
+          <div class="card-title">启用简体中文</div>
+          <div class="muted small">注入 zh-CN 语言包，并把应用语言设置为简体中文</div>
+        </div>
+        <label class="switch big"><input type="checkbox" id="opt-chineseLocalization"><span class="slider"></span></label>
+      </div>
+
+      <div class="i18n-rows" id="i18n-rows"></div>
+
+      <div class="note">
+        <div class="note-title">说明</div>
+        <ul>
+          <li>切换后会提示重启 Claude，重启后界面即为中文。</li>
+          <li>汉化与主题（壁纸、液态玻璃）互不影响，可以同时开启。</li>
+          <li>部分新功能或实验性文案可能仍为英文。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 状态 -->
+    <section class="panel" id="tab-status">
+      <header class="panel-head">
+        <div>
+          <h1>状态与还原</h1>
+          <p class="muted">查看补丁状态与备份情况，需要时可以随时还原</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn ghost" id="btn-reload-status">刷新状态</button>
+        </div>
+      </header>
+
+      <div class="status-grid" id="status-grid"></div>
+
+      <div class="restore-cards">
+        <div class="restore-card">
+          <div class="card-title">还原主题</div>
+          <div class="muted small">把 Claude 的程序文件恢复到安装本工具之前的状态（保留原有的汉化）。</div>
+          <button class="btn danger" id="btn-restore-theme">还原主题</button>
+        </div>
+        <div class="restore-card">
+          <div class="card-title">彻底还原官方原版</div>
+          <div class="muted small">清除所有主题补丁与汉化，恢复为官方原版文件。</div>
+          <button class="btn danger" id="btn-restore-pristine">彻底还原</button>
+        </div>
+      </div>
+
+      <div class="note">
+        <div class="note-title">还原说明</div>
+        <ul>
+          <li>两种还原都会恢复 <code>claude.exe</code>、<code>app.asar</code>、<code>ion-dist.asar</code>。</li>
+          <li>还原后需要重启 Claude 桌面端。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 应用内确认对话框 -->
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title">确认</div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-btns">
+      <button class="btn" id="modal-cancel">取消</button>
+      <button class="btn primary" id="modal-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

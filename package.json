@@ -1,0 +1,31 @@
+{
+  "name": "claude-theme",
+  "version": "1.0.0",
+  "description": "Claude Theme：Claude 桌面端美化与汉化工具（动态壁纸、液态玻璃、简体中文）",
+  "main": "desktop-main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "status": "node cli.js status",
+    "list": "node cli.js list",
+    "build": "node build.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^33.4.11"
+  },
+  "files": [
+    "core",
+    "studio",
+    "assets",
+    "desktop",
+    "cli.js",
+    "index.js",
+    "desktop-main.js"
+  ],
+  "author": "Claude Theme"
+}
