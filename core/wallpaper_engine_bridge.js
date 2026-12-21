@@ -224,7 +224,7 @@ function findDefaultProjectsDirs() {
 /**
  * Scans all downloaded Wallpaper Engine wallpapers and parses project.json.
  * @param {Object} [options]
- * @param {'all'|'video'|'image'} [options.typeFilter='all']
+ * @param {'all'|'video'|'scene'|'image'} [options.typeFilter='all']
  * @param {string} [options.search='']
  * @param {boolean} [options.refresh=false]
  * @returns {Array} List of wallpaper items
@@ -426,12 +426,18 @@ function sortWallpapers(list, sortBy = 'default') {
       return items.sort((a, b) => (a.index || 0) - (b.index || 0));
   }
 }
+function isSceneWallpaper(w) {
+  const raw = String((w && w.rawType) || '').toLowerCase();
+  return raw === 'scene' || !!(w && w.isSceneDynamic);
+}
 function filterWallpapers(list, typeFilter, search) {
   let filtered = list;
   if (typeFilter === 'video') {
-    filtered = filtered.filter(w => w.mediaType === 'video');
+    filtered = filtered.filter(w => w.mediaType === 'video' && !isSceneWallpaper(w));
+  } else if (typeFilter === 'scene') {
+    filtered = filtered.filter(w => isSceneWallpaper(w));
   } else if (typeFilter === 'image') {
-    filtered = filtered.filter(w => w.mediaType === 'image');
+    filtered = filtered.filter(w => w.mediaType === 'image' && !isSceneWallpaper(w));
   }
 
   if (search && typeof search === 'string') {

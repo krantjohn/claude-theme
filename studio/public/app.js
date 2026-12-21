@@ -409,7 +409,8 @@
     var cur = cfgWall().weId;
     grid.innerHTML = list.map(function (w) {
       var isVideo = w.mediaType === 'video';
-      var badge = isVideo ? (w.isSceneDynamic ? '场景 · 视频' : '视频') : '图片';
+      var isScene = String(w.rawType || '').toLowerCase() === 'scene' || !!w.isSceneDynamic;
+      var badge = isScene ? '场景' : (isVideo ? '视频' : '图片');
       var active = cur != null && String(cur) === String(w.id) ? ' active' : '';
       var cat = catOf(w);
       return '<div class="wp-card' + active + '" data-id="' + esc(w.id) + '" data-title="' + esc(w.title) + '" data-cat="' + cat + '">' +
