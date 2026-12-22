@@ -290,6 +290,34 @@ async function stopClaudeAndWait(log, maxMs) {
 }
 
 /**
+ * 原子重启：结束 Claude → 等进程真正退出 → 重新启动 → 确认已启动（失败自动重试）。
+ * 整个过程在调用进程内一次完成，不依赖发起请求的会话/连接是否还活着。
+ */
+async function restartClaude(options = {}) {
+  const log = options.log || (() => {});
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (isClaudeRunningSync()) {
+    log('正在退出 Claude…');
+    await killClaudeProcesses();
+    const deadline = Date.now() + 30000;
+    while (isClaudeRunningSync() && Date.now() < deadline) await sleep(300);
+    if (isClaudeRunningSync()) throw new Error('Claude 未能退出，请稍后重试');
+    log('Claude 已退出');
+  }
+  log('正在启动 Claude…');
+  for (let i = 0; i < 5; i++) {
+    await launchClaude();
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      if (isClaudeRunningSync()) { log('Claude 已重新启动'); return { ok: true, relaunched: true }; }
+      await sleep(400);
+    }
+    log('第 ' + (i + 1) + ' 次启动未检测到 Claude 进程，重试…');
+  }
+  throw new Error('Claude 未能重新启动，请手动打开 Claude');
+}
+
+/**
  * 一键应用：退出 Claude → 等待文件释放 → 应用主题 → 开启中文汉化 → 重新启动 Claude。
  * 失败时也会尝试重新启动 Claude，返回 { ok, error, logs }。
  */
@@ -348,5 +376,6 @@ module.exports = {
   waitForClaudeReleased,
   killClaudeProcesses,
   stopClaudeAndWait,
+  restartClaude,
   applyAll
 };

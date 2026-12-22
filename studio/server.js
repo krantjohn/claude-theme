@@ -143,6 +143,20 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true, killed });
       } catch (e) { return sendJson(res, 500, { ok: false, error: e.message }); }
     }
+    // 原子重启：关闭 → 等待退出 → 重新拉起 → 确认已启动，全程在本进程内一次完成。
+    // 请求方（比如 Claude 里发起的调用）即使随 Claude 一起断开，流程也会继续跑完。
+    if (p === '/api/restart' && req.method === 'POST') {
+      req.on('error', () => {});
+      res.on('error', () => {});
+      try {
+        const r = await apply.restartClaude({});
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 200, { ok: true, relaunched: r.relaunched });
+      } catch (e) {
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 500, { ok: false, error: e.message });
+      }
+    }
     if (p === '/api/options' && req.method === 'POST') {
       const body = await readBody(req);
       const cfg = themeEngine.setOptions(body || {});
@@ -193,33 +207,66 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/i18n' && req.method === 'POST') {
       const body = await readBody(req);
       const logs = [];
+      // 写入类接口：请求方可能随 Claude 一起断开，整个流程仍要跑完并在需要时重新拉起 Claude
+      req.on('error', () => {});
+      res.on('error', () => {});
+      let wasRunning = false;
       try {
+        wasRunning = apply.isClaudeRunningSync();
         const busy = await ensureReleased();
         if (busy) return sendJson(res, 409, { ok: false, error: busy, logs });
         const r = apply.applyI18n(!!body.enable, { log: m => logs.push(m) });
         const cfg = config.loadConfig();
         cfg.chineseLocalization = !!body.enable;
         config.saveConfig(cfg);
-        return sendJson(res, 200, { ok: true, enabled: r.enabled, logs });
-      } catch (e) { return sendJson(res, 500, { ok: false, error: e.message, logs }); }
+        if (wasRunning) { try { await apply.restartClaude({}); } catch (e) { logs.push('重启 Claude 失败: ' + e.message); } }
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 200, { ok: true, enabled: r.enabled, logs, relaunched: wasRunning });
+      } catch (e) {
+        if (wasRunning) { try { await apply.restartClaude({}); } catch (_) {} }
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 500, { ok: false, error: e.message, logs });
+      }
     }
     if (p === '/api/restore-theme' && req.method === 'POST') {
       const logs = [];
+      req.on('error', () => {});
+      res.on('error', () => {});
+      let wasRunning = false;
       try {
+        wasRunning = apply.isClaudeRunningSync();
         const busy = await ensureReleased();
         if (busy) return sendJson(res, 409, { ok: false, error: busy, logs });
-        const r = apply.restoreTheme(); apply.clearRuntimeCaches(); return sendJson(res, 200, { ok: true, restored: r.restored, logs });
+        const r = apply.restoreTheme(); apply.clearRuntimeCaches();
+        if (wasRunning) { try { await apply.restartClaude({}); } catch (e) { logs.push('重启 Claude 失败: ' + e.message); } }
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 200, { ok: true, restored: r.restored, logs, relaunched: wasRunning });
       }
-      catch (e) { return sendJson(res, 500, { ok: false, error: e.message, logs }); }
+      catch (e) {
+        if (wasRunning) { try { await apply.restartClaude({}); } catch (_) {} }
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 500, { ok: false, error: e.message, logs });
+      }
     }
     if (p === '/api/restore-pristine' && req.method === 'POST') {
       const logs = [];
+      req.on('error', () => {});
+      res.on('error', () => {});
+      let wasRunning = false;
       try {
+        wasRunning = apply.isClaudeRunningSync();
         const busy = await ensureReleased();
         if (busy) return sendJson(res, 409, { ok: false, error: busy, logs });
-        const r = apply.restorePristine(); apply.clearRuntimeCaches(); return sendJson(res, 200, { ok: true, restored: r.restored, logs });
+        const r = apply.restorePristine(); apply.clearRuntimeCaches();
+        if (wasRunning) { try { await apply.restartClaude({}); } catch (e) { logs.push('重启 Claude 失败: ' + e.message); } }
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 200, { ok: true, restored: r.restored, logs, relaunched: wasRunning });
       }
-      catch (e) { return sendJson(res, 500, { ok: false, error: e.message, logs }); }
+      catch (e) {
+        if (wasRunning) { try { await apply.restartClaude({}); } catch (_) {} }
+        if (res.destroyed || res.writableEnded) return;
+        return sendJson(res, 500, { ok: false, error: e.message, logs });
+      }
     }
 
     // ---- static ----

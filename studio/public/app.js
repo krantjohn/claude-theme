@@ -507,10 +507,9 @@
   });
 
   // ---------------- 重启 Claude ----------------
+  // 由服务端一次性完成“关闭 → 等待退出 → 重新拉起”，不会出现关了却没起来的情况
   function restartClaude() {
-    return api('/api/kill', { method: 'POST', body: {} }).then(function () {
-      return new Promise(function (resolve) { setTimeout(resolve, 1200); });
-    }).then(function () { return api('/api/launch', { method: 'POST', body: {} }); });
+    return api('/api/restart', { method: 'POST', body: {} });
   }
   $('#btn-restart-claude').addEventListener('click', function () {
     var btn = this;
@@ -523,16 +522,16 @@
     }).then(function () { btn.disabled = false; btn.textContent = '重启 Claude'; });
   });
 
-  // 写入类操作前：若 Claude 正在运行，先在应用内确认
+  // 写入类操作前：若 Claude 正在运行，先在应用内确认。
+  // 实际的“关闭 → 写入 → 重新拉起”由服务端在同一个请求里完成，不会只关不起。
   function ensureClaudeStopped(actionLabel) {
     return loadStatus().then(function () {
       var st = state.status || {};
       if (!st.running) return false;
-      return ask('需要先退出 Claude', '应用' + actionLabel + '前需要先完全退出 Claude。<br>现在自动关闭它吗？完成后会自动重新启动。', '关闭并继续')
+      return ask('需要先退出 Claude', '应用' + actionLabel + '前需要先完全退出 Claude。<br>完成后会自动重新启动 Claude。现在继续吗？', '继续')
         .then(function (yes) {
           if (!yes) throw new Error('已取消');
-          toast('正在关闭 Claude，请稍候…');
-          return api('/api/kill', { method: 'POST', body: {} }).then(function () { return true; });
+          return true;
         });
     });
   }
@@ -542,16 +541,12 @@
     var enable = e.target.checked;
     var el = e.target;
     el.disabled = true;
-    var wasRunning = false;
-    ensureClaudeStopped(enable ? '汉化' : '汉化').then(function (stopped) {
-      wasRunning = stopped;
+    ensureClaudeStopped('汉化').then(function () {
       return api('/api/i18n', { method: 'POST', body: { enable: enable } });
-    }).then(function () {
+    }).then(function (r) {
       return loadStatus().then(function () {
-        if (wasRunning) {
-          return restartClaude().then(function () { toast(enable ? '汉化已开启，Claude 已重新启动' : '汉化已关闭，Claude 已重新启动', 'ok'); });
-        }
-        toast(enable ? '汉化已开启，请重启 Claude 生效' : '已恢复英文，请重启 Claude', 'ok');
+        if (r.relaunched) toast(enable ? '汉化已开启，Claude 已重新启动' : '汉化已关闭，Claude 已重新启动', 'ok');
+        else toast(enable ? '汉化已开启，请启动 Claude 查看效果' : '已恢复英文，请启动 Claude 查看效果', 'ok');
       });
     }).catch(function (err) {
       if (err.message !== '已取消') toast('操作失败: ' + err.message, 'err');
@@ -566,7 +561,7 @@
       return ensureClaudeStopped('还原').then(function () {
         return api('/api/restore-theme', { method: 'POST', body: {} });
       }).then(function (r) {
-        toast('已还原主题（' + r.restored + ' 个文件），请重启 Claude', 'ok');
+        toast('已还原主题（' + r.restored + ' 个文件）' + (r.relaunched ? '，Claude 已重新启动' : '，请启动 Claude'), 'ok');
         return loadStatus();
       }).catch(function (err) { if (err.message !== '已取消') toast('还原失败: ' + err.message, 'err'); });
     });
@@ -577,7 +572,7 @@
       return ensureClaudeStopped('还原').then(function () {
         return api('/api/restore-pristine', { method: 'POST', body: {} });
       }).then(function (r) {
-        toast('已彻底还原官方原版（' + r.restored + ' 个文件），请重启 Claude', 'ok');
+        toast('已彻底还原官方原版（' + r.restored + ' 个文件）' + (r.relaunched ? '，Claude 已重新启动' : '，请启动 Claude'), 'ok');
         return loadStatus();
       }).catch(function (err) { if (err.message !== '已取消') toast('还原失败: ' + err.message, 'err'); });
     });
