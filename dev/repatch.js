@@ -73,9 +73,11 @@ while (Date.now() < d2) {
 }
 if (!ready) fail('Claude 的程序文件仍被占用');
 
-// 3) 重打补丁（幂等：strip 旧 hook 后追加新版；只动 app.asar，主题/汉化已就位）
+// 3) 重打补丁（幂等：strip 旧 hook 后追加新版；Claude 更新后主题与汉化都要重新写入）
 log('3/4 重新应用主题补丁（含头像 hook 与弹层玻璃）…');
 apply.applyTheme({ log });
+log('    重新应用中文汉化 …');
+apply.applyI18n(true, { log });
 
 // 4) 校验 + 重启
 const asarMod = require(path.join(ROOT, 'core', 'asar_io'));
@@ -83,8 +85,12 @@ const h = asarMod.readHeader(info.appAsarPath);
 const e = asarMod.getEntry(h.header, '.vite/build/mainView.js');
 const s = asarMod.readEntryBuffer(info.appAsarPath, e, h.baseOffset).toString('utf8');
 const okHook = s.includes('_applyAvatar') && s.includes('blur(22px');
-log('4/4 校验: avatar hook=' + s.includes('_applyAvatar') + ' popover glass=' + s.includes('blur(22px'));
+const st = patcher.status(info);
+const okI18n = st.i18nPresent && st.appI18nPresent && st.localeMapPatched;
+log('4/4 校验: avatar hook=' + s.includes('_applyAvatar') + ' popover glass=' + s.includes('blur(22px') +
+  ' i18n=' + st.i18nPresent + ' appI18n=' + st.appI18nPresent + ' localeMap=' + st.localeMapPatched);
 if (!okHook) fail('新代码未写入补丁');
+if (!okI18n) fail('汉化补丁未写入');
 if (wasRunning) {
   log('重新启动 Claude …');
   startClaude();

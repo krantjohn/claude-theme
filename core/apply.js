@@ -212,8 +212,8 @@ function waitForClaudeReleased(maxMs) {
   ];
   const deadline = Date.now() + (maxMs || 15000);
   // 全新安装的机器上这些文件归 SYSTEM/TrustedInstaller 所有，管理员只有读权限：
-  // 打开写句柄会 EPERM，与是否被占用无关。探测前先接管一次权限，之后区分两种失败码。
-  let accessGranted = false;
+  // 打开写句柄会 EPERM，与是否被占用无关。每个文件各自接管一次权限，之后区分两种失败码。
+  const accessGranted = new Set();
   return new Promise((resolve) => {
     function probe() {
       // 只探测文件锁：能否写入由句柄决定，不在这里反复调用 tasklist
@@ -224,10 +224,10 @@ function waitForClaudeReleased(maxMs) {
         try { fd = fs.openSync(p, 'r+'); } catch (e) { err = e; }
         finally { if (fd !== null) try { fs.closeSync(fd); } catch (_) {} }
         if (err) {
-          if (err.code === 'EPERM' && !accessGranted) {
-            // 未接管过权限时先尝试 takeown + icacls，然后重试本文件
+          if (err.code === 'EPERM' && !accessGranted.has(name)) {
+            // 该文件还没接管过权限：先 takeown + icacls，然后重试本文件
             try { patcher.grantWriteAccess(p); } catch (_) {}
-            accessGranted = true;
+            accessGranted.add(name);
             let fd2 = null;
             try { fd2 = fs.openSync(p, 'r+'); } catch (e2) { err = e2; }
             finally { if (fd2 !== null) try { fs.closeSync(fd2); } catch (_) {} }
