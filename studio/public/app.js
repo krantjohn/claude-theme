@@ -408,9 +408,9 @@
     $('#we-empty').classList.toggle('hidden', list.length > 0);
     var cur = cfgWall().weId;
     grid.innerHTML = list.map(function (w) {
-      var isVideo = w.mediaType === 'video';
-      var isScene = String(w.rawType || '').toLowerCase() === 'scene' || !!w.isSceneDynamic;
-      var badge = isScene ? '场景' : (isVideo ? '视频' : '图片');
+      var kind = w.category || (w.mediaType === 'video' ? 'video' : 'image');
+      var isVideo = kind === 'video';
+      var badge = { video: '视频', scene: '场景', image: '图片', web: '网页' }[kind] || '图片';
       var active = cur != null && String(cur) === String(w.id) ? ' active' : '';
       var cat = catOf(w);
       return '<div class="wp-card' + active + '" data-id="' + esc(w.id) + '" data-title="' + esc(w.title) + '" data-cat="' + cat + '">' +

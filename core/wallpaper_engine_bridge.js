@@ -224,7 +224,7 @@ function findDefaultProjectsDirs() {
 /**
  * Scans all downloaded Wallpaper Engine wallpapers and parses project.json.
  * @param {Object} [options]
- * @param {'all'|'video'|'scene'|'image'} [options.typeFilter='all']
+ * @param {'all'|'video'|'scene'|'image'|'web'} [options.typeFilter='all']
  * @param {string} [options.search='']
  * @param {boolean} [options.refresh=false]
  * @returns {Array} List of wallpaper items
@@ -426,18 +426,26 @@ function sortWallpapers(list, sortBy = 'default') {
       return items.sort((a, b) => (a.index || 0) - (b.index || 0));
   }
 }
-function isSceneWallpaper(w) {
-  const raw = String((w && w.rawType) || '').toLowerCase();
-  return raw === 'scene' || !!(w && w.isSceneDynamic);
+/**
+ * 壁纸分类（筛选与卡片角标共用同一套规则）：
+ *   web    网页壁纸（project.json type=web）：本质是网页动画，工具目前取静态预览图
+ *   scene  动态场景：Wallpaper Engine 的 scene 类型且由引擎实时渲染（isSceneDynamic）
+ *   video  视频：能直接播放的视频（含那些 type=scene 但内部只是封装 MP4 的壁纸）
+ *   image  图片：静态图
+ */
+function categoryOf(w) {
+  if (!w) return 'other';
+  const raw = String(w.rawType || '').toLowerCase();
+  if (raw === 'web') return 'web';
+  if (w.isSceneDynamic) return 'scene';
+  if (w.mediaType === 'video') return 'video';
+  if (w.mediaType === 'image') return 'image';
+  return 'other';
 }
 function filterWallpapers(list, typeFilter, search) {
   let filtered = list;
-  if (typeFilter === 'video') {
-    filtered = filtered.filter(w => w.mediaType === 'video' && !isSceneWallpaper(w));
-  } else if (typeFilter === 'scene') {
-    filtered = filtered.filter(w => isSceneWallpaper(w));
-  } else if (typeFilter === 'image') {
-    filtered = filtered.filter(w => w.mediaType === 'image' && !isSceneWallpaper(w));
+  if (typeFilter && typeFilter !== 'all') {
+    filtered = filtered.filter(w => categoryOf(w) === typeFilter);
   }
 
   if (search && typeof search === 'string') {
@@ -538,6 +546,7 @@ module.exports = {
   getWallpaperById,
   formatWallpaperTable,
   sortWallpapers,
+  categoryOf,
   ensureWorkshopMediaFile: wePkgExtractor.ensureWorkshopMediaFile,
   isWeCachePath: wePkgExtractor.isWeCachePath
 };

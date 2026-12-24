@@ -42,6 +42,7 @@ function getWeList(search, typeFilter) {
     const list = bridge.scanWorkshopWallpapers({ search: search || '', typeFilter: typeFilter || 'all', refresh: false });
     return list.map(w => ({
       id: w.id, index: w.index, title: w.title, mediaType: w.mediaType, rawType: w.rawType,
+      category: bridge.categoryOf(w),
       isPkgBacked: !!w.isPkgBacked, isSceneDynamic: !!w.isSceneDynamic, sizeMb: w.sizeMb,
       width: w.width || 0, height: w.height || 0, createdAt: w.createdAt || 0, sizeBytes: w.sizeBytes || 0,
       createdAtFormatted: w.createdAtFormatted,
