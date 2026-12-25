@@ -887,6 +887,14 @@ function isMainLocalePatched(appAsarPath) {
 // over the x-app-locale header (the header carries en-US on a fresh boot before any switch).
 const GATED_LIST_RE = /"(en-US\.de-DE\.[a-zA-Z0-9.\-]+)"\.split\("\."\)/g;
 
+// 只校验我们自己生成的代码片段（不要用工具自身的 V8 去编译整份 Claude 代码：
+// Claude 45 使用 `await using` 等新语法，工具若是 Electron 33 的 V8 会误报语法错误）。
+function assertFragmentParses(code, label) {
+  const vm = require('vm');
+  try { new vm.Script(code, { filename: label }); }
+  catch (e) { throw new Error(label + ' 生成代码语法错误（已中止写入）: ' + e.message); }
+}
+
 function patchGatedLocaleWhitelist(s, enable) {
   let t = s;
   // 1) whitelist: add/remove zh-CN inside the dotted list
@@ -904,17 +912,21 @@ function patchGatedLocaleWhitelist(s, enable) {
   });
   // 2) prefer account locale over app-locale header: `(app||acc||"en-US")` <-> `(acc||app||"en-US")`
   //    (match only inside the m({appLocale,accountLocale}) function so we never touch unrelated code)
-  const fnRe = /(function ([A-Za-z0-9_$]+)\(\{appLocale:([A-Za-z0-9_$]+),accountLocale:([A-Za-z0-9_$]+)\}\)\{let [A-Za-z0-9_$]+=)\(([^()]+)"en-US"\)/;
-  t = t.replace(fnRe, (m, head, fnName, appVar, accVar, body) => {
+  const fnRe = /(function [A-Za-z0-9_$]+\(\{appLocale:[A-Za-z0-9_$]+,accountLocale:[A-Za-z0-9_$]+\}\)\{let [A-Za-z0-9_$]+=)\(([^()]+)"en-US"\)/;
+  t = t.replace(fnRe, (m, head, body) => {
     const parts = body.split('||').map(x => x.trim()).filter(Boolean);
     if (parts.length < 2) return m;
-    // 按形参名识别 app 与 acc（不能按下标，否则已调换顺序后二次执行会翻回去）
+    const paramsMatch = /\{appLocale:([A-Za-z0-9_$]+),accountLocale:([A-Za-z0-9_$]+)\}/.exec(m);
+    const appVar = paramsMatch[1];
+    const accVar = paramsMatch[2];
     let app = appVar;
     let acc = accVar;
     if (parts[0] === accVar) { acc = parts[0]; app = parts[1]; }
     const ordered = enable ? [acc, app] : [app, acc];
     return head + '(' + ordered.join('||') + '||"en-US")';
   });
+  const fm = /function [A-Za-z0-9_$]+\(\{appLocale:[A-Za-z0-9_$]+,accountLocale:[A-Za-z0-9_$]+\}\)\{let [A-Za-z0-9_$]+=\([^)]*?"en-US"\)[\s\S]{0,120}?\}/.exec(t);
+  if (fm) assertFragmentParses('(' + fm[0] + ')', 'gatedMessagesFor 语言选择函数 ');
   return t;
 }
 
@@ -945,15 +957,6 @@ function isGatedWhitelistPatched(appAsarPath) {
   } catch (_) { return false; }
 }
 
-function assertJsParses(replaces, label) {
-  const vm = require('vm');
-  for (const k of Object.keys(replaces || {})) {
-    if (!k.endsWith('.js')) continue;
-    try { new vm.Script(String(replaces[k]), { filename: k }); }
-    catch (e) { throw new Error(label + ' 生成代码语法错误（已中止写入，未修改原文件）' + k + ': ' + e.message); }
-  }
-}
-
 function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
   const h = asar.readHeader(info.appAsarPath);
   const replaces = {};
@@ -976,7 +979,9 @@ function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
     } else if (map.includes('"zh":"zh-CN"')) {
       t = map.replace(',"zh":"zh-CN"};', '};');
     }
-    if (t !== map) replaces['.vite/build/' + name] = s.slice(0, at) + t + s.slice(end);
+    if (t !== map) {
+      replaces['.vite/build/' + name] = s.slice(0, at) + t + s.slice(end);
+    }
     break;
   }
 
@@ -1011,7 +1016,6 @@ function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
     return { changed: [], removed: [] };
   }
   const tmp = tempPathFor(info.appAsarPath, '.new');
-  assertJsParses(replaces, 'app.asar i18n ');
   const res = asar.applyModifications(info.appAsarPath, tmp, { replace: replaces, add: adds, remove });
   if (!res.changed.length && !res.removed.length) {
     try { fs.unlinkSync(tmp); } catch (_) {}
