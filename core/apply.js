@@ -356,7 +356,7 @@ async function applyAll(options = {}) {
     } catch (_) {}
     const st = getStatus();
     const themeOk = st.mainPatched && st.preloadPatched && st.cspPatched;
-    const zhOk = wantZh ? (st.i18nPresent && st.appI18nPresent && st.localeMapPatched) : true;
+    const zhOk = wantZh ? (st.i18nPresent && st.appI18nPresent && st.localeMapPatched && st.gatedWhitelistPatched !== false) : true;
     if (!themeOk || !zhOk) throw new Error('补丁状态校验未通过，请到「状态与还原」页查看各项状态。');
     if (wasRunning) {
       log('正在重新启动 Claude…');

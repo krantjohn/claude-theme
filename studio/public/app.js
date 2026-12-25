@@ -94,7 +94,8 @@
   }
   function zhEnabled() {
     var st = state.status || {};
-    return !!(st.i18nPresent && st.appI18nPresent && (!st.accountSettingsFiles || st.accountLocale === 'zh-CN'));
+    var wl = st.gatedWhitelistPatched !== false;
+    return !!(st.i18nPresent && st.appI18nPresent && wl && (!st.accountSettingsFiles || st.accountLocale === 'zh-CN'));
   }
 
   function loadStatus() {

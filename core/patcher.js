@@ -879,12 +879,72 @@ function isMainLocalePatched(appAsarPath) {
   } catch (_) { return false; }
 }
 
+// gatedMessagesFor (app.asar/.vite/build/index.chunk-*.js) resolves the renderer language from a
+// whitelist `r="en-US.de-DE...".split(".")` via m({appLocale, accountLocale}), falling back to en-US
+// when the code is absent. Newer builds whitelist `zh-Hans` (and many minor languages) but not
+// `zh-CN`, so injecting zh-CN packs alone leaves the UI in English.
+// Two edits make it return zh-CN: add zh-CN to the whitelist, and prefer the account's locale
+// over the x-app-locale header (the header carries en-US on a fresh boot before any switch).
+const GATED_LIST_RE = /"(en-US\.de-DE\.[a-zA-Z0-9.\-]+)"\.split\("\."\)/g;
+
+function patchGatedLocaleWhitelist(s, enable) {
+  let t = s;
+  // 1) whitelist: add/remove zh-CN inside the dotted list
+  t = t.replace(GATED_LIST_RE, (m, inner) => {
+    const list = inner.split('.');
+    const has = list.includes('zh-CN');
+    if (enable && !has) {
+      const i = list.indexOf('zh-Hans');
+      if (i >= 0) list.splice(i, 0, 'zh-CN'); else list.push('zh-CN');
+    } else if (!enable && has) {
+      const i = list.indexOf('zh-CN');
+      list.splice(i, 1);
+    }
+    return '"' + list.join('.') + '"';
+  });
+  // 2) prefer account locale over app-locale header: `(app||acc||"en-US")` <-> `(acc||app||"en-US")`
+  //    (match only inside the m({appLocale,accountLocale}) function so we never touch unrelated code)
+  const fnRe = /(function ([A-Za-z0-9_$]+)\(\{appLocale:([A-Za-z0-9_$]+),accountLocale:([A-Za-z0-9_$]+)\}\)\{let [A-Za-z0-9_$]+=)\(([^()]+)"en-US"\)/;
+  t = t.replace(fnRe, (m, head, fnName, appVar, accVar, body) => {
+    const parts = body.split('||').map(x => x.trim()).filter(Boolean);
+    if (parts.length < 2) return m;
+    // 按形参名识别 app 与 acc（不能按下标，否则已调换顺序后二次执行会翻回去）
+    let app = appVar;
+    let acc = accVar;
+    if (parts[0] === accVar) { acc = parts[0]; app = parts[1]; }
+    const ordered = enable ? [acc, app] : [app, acc];
+    return head + '(' + ordered.join('||') + '||"en-US")';
+  });
+  return t;
+}
+
 /**
  * Enable/disable desktop-shell (main process) Chinese localization inside app.asar:
  *   - resources/i18n/zh-CN.json  (main-process strings: menu, dialogs, tray...)
  *   - var JMe locale map: append `,"zh":"zh-CN"`
  * Theme hooks in app.asar are left untouched.
  */
+function isGatedWhitelistPatched(appAsarPath) {
+  try {
+    const h = asar.readHeader(appAsarPath);
+    const bld = h.header.files['.vite'].files.build.files;
+    for (const name of Object.keys(bld)) {
+      if (!name.endsWith('.js') || name.length > 60) continue;
+      const e = bld[name];
+      if (!e.size || e.size > 12000000) continue;
+      const s = asar.readEntryBuffer(appAsarPath, e, h.baseOffset).toString('utf8');
+      const m = /"en-US\.de-DE\.([a-zA-Z0-9.\-]+)"\.split\("\."\)/.exec(s);
+      if (!m) continue;
+      const list = m[1].split('.');
+      if (!list.includes('zh-Hans')) continue;
+      if (!list.includes('zh-CN')) return false;
+      const f = /function [A-Za-z0-9_$]+\(\{appLocale:([A-Za-z0-9_$]+),accountLocale:([A-Za-z0-9_$]+)\}\)\{let [A-Za-z0-9_$]+=\(([A-Za-z0-9_$]+)\|\|([A-Za-z0-9_$]+)\|\|"en-US"\)/.exec(s);
+      return !f || (f[3] === f[2] && f[4] === f[1]);
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
 function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
   const h = asar.readHeader(info.appAsarPath);
   const replaces = {};
@@ -909,6 +969,21 @@ function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
     }
     if (t !== map) replaces['.vite/build/' + name] = s.slice(0, at) + t + s.slice(end);
     break;
+  }
+
+  // gatedMessagesFor 语言白名单：加入 zh-CN 并让账号语言优先（否则 zh-CN 被强制回退成 en-US）
+  for (const name of Object.keys(bld)) {
+    if (!name.endsWith('.js') || name.length > 60) continue;
+    const e = bld[name];
+    if (!e.size || e.size > 12000000) continue;
+    const s = asar.readEntryBuffer(info.appAsarPath, e, h.baseOffset).toString('utf8');
+    if (!s.includes('en-US.de-DE.') && !s.includes('{appLocale:')) continue;
+    const t = patchGatedLocaleWhitelist(s, enable);
+    if (t !== s) {
+      const p = '.vite/build/' + name;
+      replaces[p] = t;
+      log('gatedMessagesFor locale whitelist updated: ' + p);
+    }
   }
 
   const entry = asar.getEntry(h.header, APP_I18N_ENTRY);
@@ -958,6 +1033,7 @@ function status(info) {
     i18nPresent: isI18nPresent(info.ionAsarPath),
     appI18nPresent: isAppI18nPresent(info.appAsarPath),
     localeMapPatched: isMainLocalePatched(info.appAsarPath),
+    gatedWhitelistPatched: isGatedWhitelistPatched(info.appAsarPath),
     backupDir,
     preThemeExists: fs.existsSync(path.join(backupDir, 'pre-theme', 'app.asar.orig')),
     pristineExists: fs.existsSync(path.join(pristineDir, 'app.asar.orig'))
