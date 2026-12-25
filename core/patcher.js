@@ -900,7 +900,7 @@ function patchGatedLocaleWhitelist(s, enable) {
       const i = list.indexOf('zh-CN');
       list.splice(i, 1);
     }
-    return '"' + list.join('.') + '"';
+    return '"' + list.join('.') + '".split(".")';
   });
   // 2) prefer account locale over app-locale header: `(app||acc||"en-US")` <-> `(acc||app||"en-US")`
   //    (match only inside the m({appLocale,accountLocale}) function so we never touch unrelated code)
@@ -943,6 +943,15 @@ function isGatedWhitelistPatched(appAsarPath) {
     }
     return true;
   } catch (_) { return false; }
+}
+
+function assertJsParses(replaces, label) {
+  const vm = require('vm');
+  for (const k of Object.keys(replaces || {})) {
+    if (!k.endsWith('.js')) continue;
+    try { new vm.Script(String(replaces[k]), { filename: k }); }
+    catch (e) { throw new Error(label + ' 生成代码语法错误（已中止写入，未修改原文件）' + k + ': ' + e.message); }
+  }
 }
 
 function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
@@ -1002,6 +1011,7 @@ function patchAppForI18n(info, assetsDir, enable, log = () => {}) {
     return { changed: [], removed: [] };
   }
   const tmp = tempPathFor(info.appAsarPath, '.new');
+  assertJsParses(replaces, 'app.asar i18n ');
   const res = asar.applyModifications(info.appAsarPath, tmp, { replace: replaces, add: adds, remove });
   if (!res.changed.length && !res.removed.length) {
     try { fs.unlinkSync(tmp); } catch (_) {}
