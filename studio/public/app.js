@@ -103,7 +103,7 @@
       state.config = st.config || {};
       renderClaudeCard(st);
       renderStatusGrid(st);
-      renderI18nRows(st);
+      renderZhBadge(st);
       syncOptionsFromConfig(state.config);
     }).catch(function (e) {
       $('#cc-version').textContent = '状态获取失败';
@@ -130,17 +130,25 @@
     zh.className = zhEnabled() ? 'ok' : 'warn';
   }
 
-  function renderI18nRows(st) {
-    var rows = [
-      ['界面语言包', st.i18nPresent, '已注入', '未注入'],
-      ['菜单与对话框语言包', st.appI18nPresent, '已注入', '未注入'],
-      ['界面语言', st.accountLocale === 'zh-CN', '简体中文', '非中文']
-    ];
-    $('#i18n-rows').innerHTML = rows.map(function (r) {
-      var ok = !!r[1];
-      return '<div class="i18n-row"><span class="i18n-mark ' + (ok ? 'ok' : '') + '">' + (ok ? '✓' : '•') + '</span>' +
-        '<span class="i18n-name">' + esc(r[0]) + '</span><b class="' + (ok ? 'ok' : 'muted') + '">' + esc(ok ? r[2] : r[3]) + '</b></div>';
-    }).join('');
+  function renderZhBadge(st) {
+    var badge = $('#zh-state-badge');
+    var hint = $('#zh-state-hint');
+    if (!badge || !hint) return;
+    st = st || state.status || {};
+    var on = !!$('#opt-chineseLocalization').checked;
+    if (zhEnabled()) {
+      badge.textContent = '已生效';
+      badge.className = 'badge-inline ok';
+      hint.textContent = '界面已切换为简体中文；若与开关不一致，点「应用到 Claude 桌面端」同步';
+    } else if (on) {
+      badge.textContent = '待注入';
+      badge.className = 'badge-inline warn';
+      hint.textContent = '已开启但尚未注入：点下方「应用到 Claude 桌面端」，会和壁纸一起打上并自动重启 Claude';
+    } else {
+      badge.textContent = '未开启';
+      badge.className = 'badge-inline';
+      hint.textContent = '开启后点击「应用到 Claude 桌面端」，会和壁纸一起注入并自动重启 Claude';
+    }
   }
 
   function renderStatusGrid(st) {
@@ -174,7 +182,8 @@
     $('#opt-liquidGlass').checked = cfg.liquidGlass !== false;
     $('#opt-transparentSidebar').checked = cfg.transparentSidebar !== false;
     $('#opt-transparentHeader').checked = cfg.transparentHeader !== false;
-    $('#opt-chineseLocalization').checked = zhEnabled();
+    $('#opt-chineseLocalization').checked = !!cfg.chineseLocalization;
+    renderZhBadge();
     var mask = cfgWall().darkMaskOpacity != null ? cfgWall().darkMaskOpacity : 35;
     $('#opt-mask').value = mask;
     $('#opt-mask-val').textContent = mask + '%';
@@ -305,18 +314,22 @@
     var btn = this;
     if (btn.disabled) return;
     btn.disabled = true; btn.textContent = '应用中…';
+    var zhOn = $('#opt-chineseLocalization').checked;
     var st = state.status || {};
     var needConfirm = !!st.running;
+    var extra = zhOn ? '，并注入中文汉化' : '（汉化开关已关，若之前有汉化会一并恢复英文）';
     var go = needConfirm
-      ? ask('将关闭并重新启动 Claude', '应用主题需要先完全退出 Claude，完成后会自动重新打开。<br>如果 Claude 里有正在进行的对话，它会随之中断。<br><br>现在开始吗？', '开始应用')
+      ? ask('将关闭并重新启动 Claude', '应用会关闭 Claude，注入壁纸' + extra + '，完成后自动重新打开。<br>如果 Claude 里有正在进行的对话，它会随之中断。<br><br>现在开始吗？', '开始应用')
       : Promise.resolve(true);
     go.then(function (yes) {
       if (!yes) return;
-      showProgress('正在应用主题与汉化', '请稍候，Claude 会被关闭并在完成后自动重新打开…');
-      return api('/api/apply-all', { method: 'POST', body: {} }).then(function (r) {
-        hideProgress();
-        return loadStatus().then(function () {
-          toast(r.relaunched ? '主题与汉化已应用，Claude 已重新启动' : '主题与汉化已应用，请启动 Claude 查看效果', 'ok');
+      return saveOptions({ chineseLocalization: zhOn }, true).then(function () {
+        showProgress('正在应用主题' + (zhOn ? '与中文汉化' : ''), '请稍候，Claude 会被关闭并在完成后自动重新打开…');
+        return api('/api/apply-all', { method: 'POST', body: { zh: zhOn } }).then(function (r) {
+          hideProgress();
+          return loadStatus().then(function () {
+            toast(r.relaunched ? '已应用并重新启动 Claude' + (zhOn ? '，中文已生效' : '') : '已应用，请启动 Claude 查看效果', 'ok');
+          });
         });
       });
     }).catch(function (err) {
@@ -536,22 +549,17 @@
     });
   }
 
-  // 汉化开关
+  // 汉化开关：只保存选项，真正注入在「应用到 Claude 桌面端」时和壁纸一起完成
   $('#opt-chineseLocalization').addEventListener('change', function (e) {
     var enable = e.target.checked;
-    var el = e.target;
-    el.disabled = true;
-    ensureClaudeStopped('汉化').then(function () {
-      return api('/api/i18n', { method: 'POST', body: { enable: enable } });
-    }).then(function (r) {
-      return loadStatus().then(function () {
-        if (r.relaunched) toast(enable ? '汉化已开启，Claude 已重新启动' : '汉化已关闭，Claude 已重新启动', 'ok');
-        else toast(enable ? '汉化已开启，请启动 Claude 查看效果' : '已恢复英文，请启动 Claude 查看效果', 'ok');
-      });
-    }).catch(function (err) {
-      if (err.message !== '已取消') toast('操作失败: ' + err.message, 'err');
-      el.checked = !enable;
-    }).then(function () { el.disabled = false; syncOptionsFromConfig(state.config); });
+    saveOptions({ chineseLocalization: enable }, true).then(function () {
+      renderZhBadge();
+      if (zhEnabled() !== enable) {
+        toast(enable ? '汉化已勾选：点下方「应用到 Claude 桌面端」生效' : '已关闭汉化：点下方「应用到 Claude 桌面端」同步', 'ok');
+      } else {
+        toast(enable ? '中文汉化已开启' : '中文汉化已关闭', 'ok');
+      }
+    }).catch(function (err) { toast(err.message, 'err'); });
   });
 
   // ---------------- 还原 ----------------

@@ -330,21 +330,34 @@ async function applyAll(options = {}) {
     if (!patcher.isElevated()) {
       throw new Error('没有管理员权限，无法写入 Claude 的程序文件。请关闭 Claude Theme 后，右键 Claude Theme.exe 选择“以管理员身份运行”。');
     }
-    getInfo();
+    const info = getInfo();
     wasRunning = isClaudeRunningSync();
+    const wantZh = options.zh != null ? !!options.zh : config.loadConfig().chineseLocalization;
     await stopClaudeAndWait(log, 30000);
     log('正在应用主题补丁…');
     applyTheme({ log });
-    log('正在开启中文汉化…');
-    applyI18n(true, { log });
+    if (wantZh) {
+      log('正在开启中文汉化…');
+      applyI18n(true, { log });
+    } else {
+      const curZh = patcher.isI18nPresent(info.ionAsarPath) || patcher.isAppI18nPresent(info.appAsarPath);
+      if (curZh) {
+        log('中文汉化已关闭，正在恢复英文…');
+        applyI18n(false, { log });
+      } else {
+        log('中文汉化未开启，跳过汉化');
+        updateAccountLocale('en-US', log, 'zh-CN');
+      }
+    }
     try {
       const cfg = config.loadConfig();
-      cfg.chineseLocalization = true;
+      cfg.chineseLocalization = wantZh;
       config.saveConfig(cfg);
     } catch (_) {}
     const st = getStatus();
-    const ok = st.mainPatched && st.preloadPatched && st.cspPatched && st.i18nPresent && st.appI18nPresent && st.localeMapPatched;
-    if (!ok) throw new Error('补丁状态校验未通过，请到「状态与还原」页查看各项状态。');
+    const themeOk = st.mainPatched && st.preloadPatched && st.cspPatched;
+    const zhOk = wantZh ? (st.i18nPresent && st.appI18nPresent && st.localeMapPatched) : true;
+    if (!themeOk || !zhOk) throw new Error('补丁状态校验未通过，请到「状态与还原」页查看各项状态。');
     if (wasRunning) {
       log('正在重新启动 Claude…');
       await launchClaude();

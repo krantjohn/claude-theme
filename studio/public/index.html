@@ -30,9 +30,6 @@
       <button class="nav-item" data-tab="appearance">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 14h18M14 14v6"/></svg><span>外观细节</span>
       </button>
-      <button class="nav-item" data-tab="i18n">
-        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12M10 3v2M13 5c-.6 3.6-3.2 7-7 8.5M6.5 8.5c1.3 2.2 3.6 4 6 5"/><path d="M13 21l4-9 4 9M14.6 17.5h4.8"/></svg><span>中文汉化</span>
-      </button>
       <button class="nav-item" data-tab="status">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.65 15 1.7 1.7 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.65 1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.35 9c.23.5.72.9 1.3 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg><span>状态与还原</span>
       </button>
@@ -192,6 +189,13 @@
           </div>
           <div class="setting">
             <div class="setting-text">
+              <div class="card-title">中文汉化 <span class="badge-inline" id="zh-state-badge">未开启</span></div>
+              <div class="muted small" id="zh-state-hint">开启后点击「应用到 Claude 桌面端」，会和壁纸一起注入并自动重启 Claude</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="opt-chineseLocalization"><span class="slider"></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
               <div class="card-title">壁纸焦点位置</div>
               <div class="muted small">选择壁纸的哪个部位显示在画面中心</div>
             </div>
@@ -222,37 +226,9 @@
       <div class="note">
         <div class="note-title">生效方式</div>
         <ul>
-          <li>第一次使用点「应用到 Claude 桌面端」，工具会自动关闭 Claude、安装主题与汉化，完成后重新打开 Claude。</li>
-          <li>之后更换壁纸、调整外观都会实时生效，不需要再重启。</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 汉化 -->
-    <section class="panel" id="tab-i18n">
-      <header class="panel-head">
-        <div>
-          <h1>中文汉化</h1>
-          <p class="muted">把 Claude 桌面端的界面语言切换为简体中文</p>
-        </div>
-      </header>
-
-      <div class="i18n-hero">
-        <div class="i18n-hero-text">
-          <div class="card-title">启用简体中文</div>
-          <div class="muted small">注入 zh-CN 语言包，并把应用语言设置为简体中文</div>
-        </div>
-        <label class="switch big"><input type="checkbox" id="opt-chineseLocalization"><span class="slider"></span></label>
-      </div>
-
-      <div class="i18n-rows" id="i18n-rows"></div>
-
-      <div class="note">
-        <div class="note-title">说明</div>
-        <ul>
-          <li>切换后会提示重启 Claude，重启后界面即为中文。</li>
-          <li>汉化与主题（壁纸、液态玻璃）互不影响，可以同时开启。</li>
-          <li>部分新功能或实验性文案可能仍为英文。</li>
+          <li>选好壁纸、调好外观（需要中文就打开「中文汉化」开关），点「应用到 Claude 桌面端」一次完成。</li>
+          <li>工具会自动关闭 Claude，注入壁纸补丁（及中文语言包，若已开启），完成后自动重新打开 Claude。</li>
+          <li>Claude 大版本更新会覆盖注入；更新后回到本页再点一次「应用到 Claude 桌面端」即可恢复。</li>
         </ul>
       </div>
     </section>

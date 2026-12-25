@@ -175,21 +175,20 @@ const server = http.createServer(async (req, res) => {
       const cfg = themeEngine.resetToOriginal();
       return sendJson(res, 200, { ok: true, config: cfg });
     }
-    // 写入类操作前：等到 Claude 进程结束且文件句柄已释放。失败时返回明确原因，不动任何文件。
+    // 写入类操作前：确保 Claude 已退出且文件句柄已释放（在运行则先结束它），失败返回明确原因
     async function ensureReleased() {
-      const r = await apply.waitForClaudeReleased(15000);
-      if (r.ok) return null;
-      const error = r.reason === 'running'
-        ? 'Claude 仍在运行，无法写入。请先完全退出 Claude（包括系统托盘里的图标）后重试。'
-        : 'Claude 已退出，但 ' + r.file + ' 仍被占用，暂时无法写入。请稍等几秒后重试；如果反复出现，请重启电脑后再试。';
-      return error;
+      try {
+        await apply.stopClaudeAndWait(() => {}, 30000);
+        return null;
+      } catch (e) { return e.message; }
     }
     // 一键应用：退出 Claude → 等待文件释放 → 应用主题 → 开启汉化 → 重新启动 Claude
     if (p === '/api/apply-all' && req.method === 'POST') {
       // 请求来自 Claude Theme 自己的窗口；Claude 被关闭时连接可能断开，但流程要继续跑完
       req.on('error', () => {});
       res.on('error', () => {});
-      const r = await apply.applyAll({});
+      const body = await readBody(req).catch(() => ({}));
+      const r = await apply.applyAll(body && typeof body.zh === 'boolean' ? { zh: body.zh } : {});
       try {
         if (res.destroyed || res.writableEnded) return;
         if (r.ok) return sendJson(res, 200, { ok: true, logs: r.logs, relaunched: r.relaunched });
