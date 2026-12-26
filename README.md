@@ -308,4 +308,4 @@ npm run build
 
 ## 许可说明
 
-`package.json` 中声明的许可证为 MIT，但仓库当前尚未附带独立的 `LICENSE` 文件；在正式添加许可证文件前，请遵循仓库所有者的使用约定。
+本项目基于 MIT 许可协议开源（与 `package.json` 中的 `license` 字段一致），完整许可文本见仓库根目录的 [`LICENSE`](LICENSE) 文件（Copyright (c) 2026 krantjohn）。
