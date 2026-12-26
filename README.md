@@ -12,6 +12,24 @@
 
 > 仅针对 **Claude 桌面端**（Windows MSIX 安装版，当前适配 19.39161.1 / Electron 45.7.0）。
 
+## 功能简介与截图位
+
+Claude Theme 针对 **Claude 桌面端（Windows MSIX 安装版）** 提供无损可还原的外观注入与界面汉化，核心功能包括：
+
+1. **动态壁纸与 Wallpaper Engine 联动**：扫描 Steam Wallpaper Engine 创意工坊壁纸（视频 / 场景 / 图片 / 网页类型）并一键应用，也支持直接选取本地图片或视频作为桌面客户端背景。
+2. **液态玻璃与外观细节**：自定义输入框液态玻璃质感、侧边栏/顶栏透明度、深色遮罩浓度、壁纸显示焦点（九宫格定位）与账户头像开关。
+3. **简体中文界面注入**：内置 `zh-CN` 语言资源（`assets/zh-CN/`），同步修改渲染层与桌面壳语言设置，可随时独立开关。
+4. **状态监控与安全还原**：实时显示 Claude 运行状态与补丁状态，支持「还原主题」与「彻底还原官方原版」，修改前自动备份原文件。
+
+### 效果截图
+
+> 📌 **截图位（待补）**：当前仓库暂未包含界面截图图片文件。欢迎提交包含以下画面的 PR 或 Issue 截图后补充到此处：
+> - 主窗口「动态壁纸」页（创意工坊壁纸网格与预览）
+> - 「外观细节」页（液态玻璃与遮罩调节 + Claude 客户端实际效果对比）
+> - 开启「中文汉化」后的 Claude 设置页
+
+<!-- 建议后续将截图文件存放于 docs/screenshots/ 目录，再在此处以相对路径引用 -->
+
 ---
 
 ## 快速开始
@@ -287,3 +305,7 @@ npm run build
 
 - [antigravity-theme](https://github.com/krantjohn/antigravity-theme)：项目结构、液态玻璃样式、Wallpaper Engine 扫描与 pkg 解包方案来源
 - [claude-desktop-zh-cn](https://github.com/ICERainbow666/claude-desktop-zh-cn)：简体中文语言包
+
+## 许可说明
+
+`package.json` 中声明的许可证为 MIT，但仓库当前尚未附带独立的 `LICENSE` 文件；在正式添加许可证文件前，请遵循仓库所有者的使用约定。
